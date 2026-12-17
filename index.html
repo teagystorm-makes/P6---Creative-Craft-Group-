@@ -251,6 +251,7 @@ details.rec img{max-width:100%;border-radius:8px}
 .col3 img{width:100%;aspect-ratio:1;object-fit:cover;border:3px solid #fff;box-shadow:0 4px 8px -5px rgba(0,0,0,.5)}
 .col3 img:nth-child(odd){transform:rotate(-2.5deg)}
 .col3 img:nth-child(even){transform:rotate(2deg)}
+.col3 img:first-child{grid-column:span 2;grid-row:span 2;height:100%;aspect-ratio:auto;transform:rotate(-1.5deg);border-width:4px}/* portrait is the big one */
 .spr .ft2{display:grid;grid-template-columns:1fr 1fr;gap:10px;margin-top:10px}
 .spr .ft2>span{display:block;border:2px dashed var(--dash);border-radius:16px;background:var(--cream);padding:8px 10px;font-size:12px;line-height:1.35;overflow-wrap:anywhere}
 .spr .ft2 .chip{display:block;width:fit-content;margin-bottom:5px;font-size:10px;padding:4px 6px}
@@ -862,14 +863,35 @@ async function uploadDocs(files){
   }
   return out;
 }
-function pickFiles(multi){return new Promise(res=>{const i=document.createElement('input');i.type='file';i.accept='image/png,image/jpeg,image/webp,image/gif';i.multiple=!!multi;i.onchange=()=>res(Array.from(i.files||[]));i.click()})}
-async function uploadImgs(files){
-  const out=[];
-  for(const f of files){
-    if(f.size>12*1024*1024){toast(f.name+' is over 12 MB. Try a smaller photo.');continue}
-    try{const r=await S.assets.upload(f,{type:f.type});out.push(r.id)}catch(e){toast(e&&e.code==='quota_or_state'?'The photo storage is full.':'That photo did not upload.')}
+function pickFiles(multi){return new Promise(res=>{const i=document.createElement('input');i.type='file';i.accept='image/*';i.multiple=!!multi;i.onchange=()=>res(Array.from(i.files||[]));i.click()})}
+async function shrinkImg(f){
+  /* Big phone photos are resized to at most 2000px before uploading: much faster, and they still look sharp on screen. */
+  if(/gif/i.test(f.type)||f.size<1.5*1024*1024)return f;
+  try{
+    const bm=await createImageBitmap(f,{imageOrientation:'from-image'});
+    const k=Math.min(1,2000/Math.max(bm.width,bm.height));
+    const c=document.createElement('canvas');c.width=Math.round(bm.width*k);c.height=Math.round(bm.height*k);
+    c.getContext('2d').drawImage(bm,0,0,c.width,c.height);bm.close&&bm.close();
+    const b=await new Promise(r=>c.toBlob(r,'image/jpeg',.86));
+    return b&&b.size<f.size?new File([b],f.name.replace(/\.\w+$/,'')+'.jpg',{type:'image/jpeg'}):f;
+  }catch(e){return f}
+}
+async function uploadImgs(files,onProgress){
+  const out=new Array(files.length).fill(null);let done=0,bad=[];
+  let next=0;
+  async function worker(){
+    while(next<files.length){
+      const i=next++,f0=files[i];
+      if(!/^image\/(png|jpe?g|webp|gif)$/i.test(f0.type||'')){bad.push(f0.name+' (that picture type can\'t be shown in a browser; save it as a JPG)');done++;onProgress&&onProgress(done,files.length);continue}
+      const f=await shrinkImg(f0);
+      if(f.size>40*1024*1024){bad.push(f0.name+' (over 40 MB)');done++;onProgress&&onProgress(done,files.length);continue}
+      try{const r=await S.assets.upload(f,{type:f.type});out[i]=r.id}catch(e){bad.push(f0.name)}
+      done++;onProgress&&onProgress(done,files.length);
+    }
   }
-  return out;
+  await Promise.all([worker(),worker(),worker()]);
+  if(bad.length)toast((bad.length===1?'This photo did not upload: ':bad.length+' photos did not upload: ')+bad.join(', '));
+  return out.filter(Boolean);
 }
 
 /* config helpers */
@@ -1852,7 +1874,7 @@ const ACT={
   'photo-add':async el=>{
     if(!S.assets)return;const k=el.dataset.k,multi=el.dataset.multi==='1';
     const files=await pickFiles(multi);if(!files.length||!MD||!MD.draft)return;
-    el.disabled=true;el.textContent='Uploading';const ids=await uploadImgs(files);if(!MD||!MD.draft)return;
+    el.disabled=true;el.textContent='Uploading 0 of '+files.length;const ids=await uploadImgs(files,(d,n)=>{el.textContent='Uploading '+d+' of '+n});if(!MD||!MD.draft)return;
     MD.draft[k]=multi?(MD.draft[k]||[]).concat(ids):ids.slice(0,1);renderPhotoCtls();
   },
   'doc-add':async el=>{
