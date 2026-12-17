@@ -726,7 +726,33 @@ button img[src*="/_blob/"],a img[src*="/_blob/"],.th img,.bit img{cursor:inherit
 /* Board fills the screen */
 #v-board .bvp{width:calc(100vw - 32px);margin-left:calc(50% - 50vw + 16px);height:calc(100vh - 150px);height:calc(100dvh - 150px);min-height:560px;max-height:none}
 #v-board>.row.sp{max-width:1180px;margin-left:auto;margin-right:auto}
-@media(max-width:700px){#v-board .bvp{width:calc(100vw - 12px);margin-left:calc(50% - 50vw + 6px);height:calc(100dvh - 110px);min-height:440px}}
+/* ===== Phones: compact header, tabs along the bottom ===== */
+@media(max-width:700px){
+ .top{position:sticky;top:0}
+ .top .wrap{flex-wrap:nowrap;padding:6px 10px 4px;gap:8px}
+ .brand{min-width:0;overflow:hidden}
+ .brand .blt{zoom:.5!important}
+ .brand small{font-size:9px;margin-top:2px}
+ .top .tools{gap:4px;flex:none}
+ .top .tools .iconbtn{min-height:34px;min-width:34px;padding:0 8px;font-size:12px;border-radius:8px}
+ nav.tabs{position:fixed;left:0;right:0;bottom:0;z-index:30;order:0;flex:none;gap:4px;padding:8px 8px calc(8px + env(safe-area-inset-bottom));background:var(--paper);border-top:2px solid var(--ink);box-shadow:0 -4px 12px rgba(0,0,0,.08);scrollbar-width:none;-webkit-overflow-scrolling:touch}
+ nav.tabs::-webkit-scrollbar{display:none}
+ nav.tabs{gap:3px;padding-left:5px;padding-right:5px}
+ nav.tabs button{flex:1 0 auto;min-height:38px;padding:6px 4px;font-size:11px;letter-spacing:-.02em;border-width:1.5px;box-shadow:1px 2px 0 rgba(0,0,0,.2);transform:none!important}
+ nav.tabs button[aria-current="page"]{transform:none}
+ body{padding-bottom:calc(66px + env(safe-area-inset-bottom))}
+ main.wrap{padding-left:12px;padding-right:12px}
+ #banners{margin-bottom:12px!important}
+ .banner{padding:8px 12px;font-size:13.5px;line-height:1.4;border-radius:8px}
+ .banner .btn.small{padding:6px 12px;font-size:13px;margin-top:4px}
+ .band{padding:10px 56px 10px 14px}
+ .band .kick .blt{zoom:.62}
+ .band h2{font-size:20px;margin-top:4px}
+ .band .dd{width:32px;height:32px;right:10px}
+ #v-board .bvp{width:calc(100vw - 12px);margin-left:calc(50% - 50vw + 6px);height:calc(100dvh - 150px - env(safe-area-inset-bottom));min-height:380px}
+ .bfeed{top:56px}
+ #toast,.toast{bottom:calc(80px + env(safe-area-inset-bottom))!important}
+}
 </style>
 <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns=%22http://www.w3.org/2000/svg%22 viewBox=%220 0 100 100%22%3E%3Ctext y=%22.9em%22 font-size=%2290%22%3E%F0%9F%A7%B5%3C/text%3E%3C/svg%3E">
 <script src="vendor/supabase.js"></script>
