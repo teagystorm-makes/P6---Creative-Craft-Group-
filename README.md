@@ -46,11 +46,15 @@ As the host you get:
 - **Contacts**: everyone's name, phone and email, with **Download Excel file**.
 - **Customize**: the site title, welcome text and gatherings.
 
+## Updates that need a Supabase step
+- **Latest changes pane on the Board** (added Dec 16): if you set up the database before this, open `supabase/activity.sql`, paste it into the Supabase SQL Editor and press Run. New setups already include it in `setup.sql`.
+
 ## Who can see what
 - Only signed-in people who joined with the invite code can see anything.
 - Members can add to the board, community, shelf, recipes and gifts, and edit their own page and check-ins.
 - Contact details are visible only to the host (and each person sees their own).
 - My growth is private to each person. Even the host can't see it.
+- The Latest changes pane on the Board shows who added, edited or removed things. It never shows contact details or anything from My growth.
 - Photos and files are stored with long random addresses. Anyone who has an exact photo address could open that one photo, but the addresses aren't listed anywhere outside the group.
 
 ## Files

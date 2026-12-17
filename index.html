@@ -721,6 +721,12 @@ button img[src*="/_blob/"],a img[src*="/_blob/"],.th img,.bit img{cursor:inherit
   </div>
 </div>
 <div id="toast" class="toast" role="status" hidden></div>
+<style>
+/* Board fills the screen */
+#v-board .bvp{width:calc(100vw - 32px);margin-left:calc(50% - 50vw + 16px);height:calc(100vh - 150px);height:calc(100dvh - 150px);min-height:560px;max-height:none}
+#v-board>.row.sp{max-width:1180px;margin-left:auto;margin-right:auto}
+@media(max-width:700px){#v-board .bvp{width:calc(100vw - 12px);margin-left:calc(50% - 50vw + 6px);height:calc(100dvh - 110px);min-height:440px}}
+</style>
 <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns=%22http://www.w3.org/2000/svg%22 viewBox=%220 0 100 100%22%3E%3Ctext y=%22.9em%22 font-size=%2290%22%3E%F0%9F%A7%B5%3C/text%3E%3C/svg%3E">
 <script src="vendor/supabase.js"></script>
 <script src="config.js"></script>

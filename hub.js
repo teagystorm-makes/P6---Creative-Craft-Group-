@@ -296,7 +296,7 @@
         if (!p.data) { joinScreen(); return; }
         ME.name = p.data.name; ME.role = p.data.role;
         hideGate();
-        if (!started) { started = true; startRealtime(); addHeaderButtons(); readyResolve(true); }
+        if (!started) { started = true; startRealtime(); addHeaderButtons(); readyResolve(true); startFeed(); }
       });
     });
   }
@@ -346,6 +346,97 @@
     });
   }
   function alertLine(m, t) { var p = m.querySelector('.galert'); if (!p) { p = document.createElement('p'); p.className = 'galert'; p.style.color = '#B3261E'; m.querySelector('.gbox').appendChild(p); } p.textContent = t; }
+
+  /* ---------- Latest changes pane on the Board ---------- */
+  var FEED = { rows: [], names: {}, el: null, open: true, ok: true };
+  function ago(t) {
+    var s = Math.max(0, (Date.now() - new Date(t).getTime()) / 1000);
+    if (s < 45) return 'just now';
+    if (s < 3600) return Math.round(s / 60) + ' min ago';
+    if (s < 86400) return Math.round(s / 3600) + ' h ago';
+    if (s < 86400 * 7) return Math.round(s / 86400) + ' d ago';
+    return new Date(t).toLocaleDateString();
+  }
+  var KIND = { sticky: 'a sticky note', text: 'some text', draw: 'a drawing', photo: 'a photo' };
+  function q(l) { return l ? ' \u201c' + esc(l.length > 60 ? l.slice(0, 58) + '\u2026' : l) + '\u201d' : ''; }
+  function sentence(r) {
+    var a = r.action, k = KIND[r.kind] || 'something', L = r.label || '';
+    switch (r.coll) {
+      case 'board': return a === 'add' ? 'added ' + k + ' to the board' : a === 'remove' ? 'removed ' + k + ' from the board' : 'moved or edited ' + k + ' on the board';
+      case 'posts': return a === 'add' ? 'posted on the community board' + q(L) : a === 'reply' ? 'replied to a post' + q(L) : a === 'cheer' ? 'cheered a post' + q(L) : a === 'remove' ? 'deleted a post' : 'edited a post' + q(L);
+      case 'resources': return a === 'add' ? 'added a book to the shelf' + q(L) : a === 'remove' ? 'removed a book from the shelf' + q(L) : 'updated the book' + q(L);
+      case 'recipes': return a === 'add' ? 'added a recipe' + q(L) : a === 'remove' ? 'removed a recipe' + q(L) : 'updated the recipe' + q(L);
+      case 'gifts': return a === 'add' ? 'added a gift idea' + q(L) : a === 'remove' ? 'removed a gift idea' + q(L) : 'updated the gift idea' + q(L);
+      case 'notes': return a === 'remove' ? 'removed a sticky note' : 'left a note for ' + esc(FEED.names[r.kind] || 'someone') + q(L);
+      case 'members': return a === 'add' ? 'created their page' : a === 'remove' ? 'removed their page' : 'updated their page';
+      case 'checkins': return 'updated their check-ins';
+      case 'site': return 'changed the site settings';
+      default: return 'made a change';
+    }
+  }
+  function feedCss() {
+    var c = '.bfeed{position:absolute;right:12px;top:12px;max-height:calc(100% - 78px);width:min(290px,42%);z-index:7;display:flex;flex-direction:column;'
+      + 'background:color-mix(in srgb,var(--panel,#fff) 50%,transparent);border:2px solid color-mix(in srgb,var(--ink,#2B2926) 70%,transparent);border-radius:14px;'
+      + 'box-shadow:3px 4px 0 rgba(0,0,0,.10);-webkit-backdrop-filter:blur(1.5px);backdrop-filter:blur(1.5px);color:var(--ink,#2B2926);cursor:auto;user-select:text;-webkit-user-select:text}'
+      + '.bfeed header{display:flex;align-items:center;justify-content:space-between;gap:8px;padding:8px 10px 6px 14px;border-bottom:1px dashed color-mix(in srgb,var(--ink,#2B2926) 35%,transparent)}'
+      + '.bfeed header b{font-family:"Caveat Brush",cursive;font-weight:400;font-size:22px;line-height:1}'
+      + '.bfeed .fbtn{border:0;background:color-mix(in srgb,var(--panel,#fff) 70%,transparent);border-radius:8px;padding:4px 8px;cursor:pointer;font:600 13px/1.2 inherit;color:inherit}'
+      + '.bfeed .fbtn:hover{background:var(--taupe,#EAE6DC)}'
+      + '.bfeed ol{list-style:none;margin:0;padding:6px 10px 10px 14px;overflow:auto;flex:1;overscroll-behavior:contain}'
+      + '.bfeed li{padding:7px 0;border-bottom:1px dotted color-mix(in srgb,var(--ink,#2B2926) 25%,transparent);font-size:13.5px;line-height:1.35}'
+      + '.bfeed li:last-child{border-bottom:0}.bfeed li b{color:var(--navy,#2C4A7C)}.bfeed li time{display:block;font-size:12px;color:var(--muted,#69635A);margin-top:1px}'
+      + '.bfeed li.new{animation:bfeedin 1.6s ease}@keyframes bfeedin{from{background:color-mix(in srgb,var(--terra-soft,#EBD3C9) 80%,transparent)}to{background:transparent}}'
+      + '.bfeed .fempty{padding:14px;font-size:13.5px;color:var(--muted,#69635A)}'
+      + '.bfeed.shut{bottom:auto;width:auto}.bfeed.shut ol,.bfeed.shut .fempty{display:none}.bfeed.shut header{border-bottom:0}'
+      + '@media(max-width:700px){.bfeed{top:58px;max-height:50%;width:min(260px,75%)}}';
+    var st = document.createElement('style'); st.textContent = c; document.head.appendChild(st);
+  }
+  function renderFeed(newId) {
+    if (!FEED.el) return;
+    var list = FEED.el.querySelector('ol'), empty = FEED.el.querySelector('.fempty');
+    empty.hidden = !!FEED.rows.length || !FEED.ok;
+    if (!FEED.ok) { empty.hidden = false; empty.textContent = ME.role === 'host' ? 'To turn this on, run supabase/activity.sql in the Supabase SQL Editor.' : 'Latest changes will show here soon.'; }
+    list.innerHTML = FEED.rows.map(function (r) {
+      var who = r.actor === ME.id ? 'You' : (FEED.names[r.actor] || 'Someone');
+      return '<li' + (r.id === newId ? ' class="new"' : '') + '><b>' + esc(who) + '</b> ' + sentence(r) + '<time datetime="' + esc(r.at) + '">' + ago(r.at) + '</time></li>';
+    }).join('');
+    FEED.el.querySelector('[data-f=count]').textContent = FEED.open ? 'Hide' : 'Show';
+  }
+  function loadNames() {
+    var ids = {}; FEED.rows.forEach(function (r) { if (r.actor && !FEED.names[r.actor]) ids[r.actor] = 1; if (r.coll === 'notes' && r.kind && !FEED.names[r.kind]) ids[r.kind] = 1; });
+    var l = Object.keys(ids); if (!l.length) return Promise.resolve();
+    return sb.from('profiles').select('id,name').in('id', l).then(function (r) { (r.data || []).forEach(function (p) { FEED.names[p.id] = p.name; }); });
+  }
+  function startFeed() {
+    var mount = function () {
+      var vp = document.getElementById('bvp'); if (!vp) return setTimeout(mount, 200);
+      feedCss();
+      var saved = localStorage.getItem('hubFeedOpen'); FEED.open = saved ? saved === '1' : window.innerWidth > 700;
+      var el = document.createElement('aside'); el.className = 'bfeed' + (FEED.open ? '' : ' shut'); el.setAttribute('aria-label', 'Latest changes');
+      el.innerHTML = '<header><b>Latest changes</b><button type="button" class="fbtn" data-f="count" aria-expanded="' + FEED.open + '">Hide</button></header><div class="fempty">Nothing yet. Changes anyone makes will show up here.</div><ol aria-live="polite"></ol>';
+      ['pointerdown', 'mousedown', 'touchstart', 'wheel', 'dblclick', 'click', 'keydown'].forEach(function (ev) { el.addEventListener(ev, function (e) { e.stopPropagation(); }, { passive: true }); });
+      el.querySelector('[data-f=count]').onclick = function () {
+        FEED.open = !FEED.open; el.classList.toggle('shut', !FEED.open); this.setAttribute('aria-expanded', FEED.open);
+        localStorage.setItem('hubFeedOpen', FEED.open ? '1' : '0'); renderFeed();
+      };
+      vp.appendChild(el); FEED.el = el; renderFeed();
+    };
+    mount();
+    sb.from('activity').select('*').order('at', { ascending: false }).limit(60).then(function (r) {
+      if (r.error) { FEED.ok = false; renderFeed(); return; }
+      FEED.rows = r.data; return loadNames().then(function () { renderFeed(); });
+    });
+    sb.channel('hub-activity').on('postgres_changes', { event: '*', schema: 'public', table: 'activity' }, function (p) {
+      var n = p.new; if (!n || !n.id) return;
+      FEED.rows = [n].concat(FEED.rows.filter(function (x) { return x.id !== n.id; })).slice(0, 60);
+      loadNames().then(function () { renderFeed(n.id); });
+    }).subscribe();
+    setInterval(function () { if (document.visibilityState === 'visible') renderFeed(); }, 30000);
+    document.addEventListener('visibilitychange', function () {
+      if (document.visibilityState !== 'visible' || !FEED.ok) return;
+      sb.from('activity').select('*').order('at', { ascending: false }).limit(60).then(function (r) { if (!r.error) { FEED.rows = r.data; loadNames().then(function () { renderFeed(); }); } });
+    });
+  }
 
   /* ---------- start ---------- */
   function start() {
