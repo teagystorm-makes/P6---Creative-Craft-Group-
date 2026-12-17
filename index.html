@@ -1479,7 +1479,7 @@ function bpt(e){const r=$('#bvp').getBoundingClientRect();return {x:(e.clientX-r
 function bzoom(f,cx,cy){const vp=$('#bvp');if(cx==null){cx=vp.clientWidth/2;cy=vp.clientHeight/2}const ns=Math.min(2.5,Math.max(.12,BD.sc*f)),k=ns/BD.sc;BD.tx=cx-(cx-BD.tx)*k;BD.ty=cy-(cy-BD.ty)*k;BD.sc=ns;bset()}
 function bbounds(){const cv=$('#canvas');let x0=0,y0=0,x1=cv.offsetWidth,y1=cv.offsetHeight;(S.board||[]).forEach(i=>{x0=Math.min(x0,i.x);y0=Math.min(y0,i.y);x1=Math.max(x1,i.x+(i.w||0));y1=Math.max(y1,i.y+(i.h||i.w||0))});return {x0,y0,x1,y1}}
 function bfit(){const vp=$('#bvp'),b=bbounds(),w=b.x1-b.x0+60,h=b.y1-b.y0+60;BD.sc=Math.min(1.2,Math.max(.12,Math.min(vp.clientWidth/w,vp.clientHeight/h)));BD.tx=(vp.clientWidth-(b.x1-b.x0)*BD.sc)/2-b.x0*BD.sc;BD.ty=(vp.clientHeight-(b.y1-b.y0)*BD.sc)/2-b.y0*BD.sc;bset()}
-function bhome(){const vp=$('#bvp'),cv=$('#canvas');BD.sc=Math.min(1,Math.max(.35,vp.clientWidth/1180));BD.tx=vp.clientWidth/2-(cv.offsetWidth/2)*BD.sc;BD.ty=10;bset()}
+function bhome(){const vp=$('#bvp'),cv=$('#canvas');BD.sc=(window.matchMedia('(pointer:fine)').matches&&window.innerWidth>900)?.71:Math.min(1,Math.max(.35,vp.clientWidth/1180));/* computers open at 71% */BD.tx=vp.clientWidth/2-(cv.offsetWidth/2)*BD.sc;BD.ty=10;bset()}
 function bstyle(it){return 'left:'+it.x+'px;top:'+it.y+'px;width:'+(it.w||0)+'px;'+(it.h?'height:'+it.h+'px;':'')+'z-index:'+(it.z||1)+';'+(it.r?'transform:rotate('+it.r+'deg);':'')+(it.t==='sticky'?'background:'+esc(it.c||SCOLS[1])+';':'')+(it.t==='text'?'color:'+esc(it.c||'#2B2926')+';':'')}
 function bin(it){
   if(it.t==='sticky'||it.t==='text')return '<div class="bt">'+esc(it.text||'')+'</div><i class="rz" data-rz="1"></i>';
