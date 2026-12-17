@@ -761,6 +761,22 @@ button img[src*="/_blob/"],a img[src*="/_blob/"],.th img,.bit img{cursor:inherit
  .bfeed{top:56px}
  #toast,.toast{bottom:calc(80px + env(safe-area-inset-bottom))!important}
 }
+.bcrop{position:relative;width:100%;height:100%;overflow:hidden}
+.cropov{position:fixed;inset:0;z-index:70;background:rgba(20,16,12,.7);display:flex;align-items:center;justify-content:center;padding:16px}
+.cropbox{background:var(--panel);border:2px solid var(--ink);border-radius:14px;padding:16px;max-width:min(920px,100%)}
+.cropstage{position:relative;display:inline-block;touch-action:none;user-select:none;-webkit-user-select:none;line-height:0}
+.cropstage img{display:block;max-width:min(880px,calc(100vw - 64px));max-height:68vh;pointer-events:none}
+.croprect{position:absolute;border:2px solid #fff;box-shadow:0 0 0 9999px rgba(0,0,0,.5);cursor:move}
+.croprect i{position:absolute;width:20px;height:20px;background:#fff;border:2px solid var(--ink);border-radius:50%}
+.croprect i[data-h=nw]{left:-11px;top:-11px;cursor:nwse-resize}.croprect i[data-h=ne]{right:-11px;top:-11px;cursor:nesw-resize}
+.croprect i[data-h=sw]{left:-11px;bottom:-11px;cursor:nesw-resize}.croprect i[data-h=se]{right:-11px;bottom:-11px;cursor:nwse-resize}
+.cropstage{overflow:hidden}
+/* Bigger photos on the member cards on the main Board (My page stays as it is) */
+#board-members .mcol{width:min(600px,88vw)}
+#board-members .spr .bd{grid-template-columns:1fr}
+#board-members .spr .bd>.dz{order:-1}
+#board-members .spr .col3{gap:10px}
+#board-members .spr .col3 img{border-width:5px}
 /* ===== Check-in booklet ===== */
 .cibook{position:relative;padding-left:0}
 .citabs{display:flex;gap:4px;overflow-x:auto;padding:4px 12px 0;margin-bottom:6px;scrollbar-width:thin;position:relative;z-index:2}
@@ -1629,7 +1645,11 @@ function bhome(){const vp=$('#bvp'),cv=$('#canvas');BD.sc=(window.matchMedia('(p
 function bstyle(it){return 'left:'+it.x+'px;top:'+it.y+'px;width:'+(it.w||0)+'px;'+(it.h?'height:'+it.h+'px;':'')+'z-index:'+(it.z||1)+';'+(it.r?'transform:rotate('+it.r+'deg);':'')+(it.t==='sticky'?'background:'+esc(it.c||SCOLS[1])+';':'')+(it.t==='text'?'color:'+esc(it.c||'#2B2926')+';':'')}
 function bin(it){
   if(it.t==='sticky'||it.t==='text')return '<div class="bt">'+esc(it.text||'')+'</div><i class="rz" data-rz="1"></i>';
-  if(it.t==='photo')return img(it.img,'','Photo added by '+nameOf(it.by))+'<i class="rz" data-rz="1"></i>';
+  if(it.t==='photo'){
+    const c=it.cr;
+    if(c&&c.w>0&&c.h>0&&isId(it.img))return '<div class="bcrop"><img src="'+HUB_BLOB+it.img+'" alt="'+esc('Photo added by '+nameOf(it.by))+'" loading="lazy" style="position:absolute;object-fit:fill;max-width:none;width:'+(100/c.w)+'%;height:'+(100/c.h)+'%;left:'+(-c.x/c.w*100)+'%;top:'+(-c.y/c.h*100)+'%"></div><i class="rz" data-rz="1"></i>';
+    return img(it.img,'','Photo added by '+nameOf(it.by))+'<i class="rz" data-rz="1"></i>';
+  }
   if(it.t==='draw')return '<svg viewBox="0 0 '+it.w+' '+it.h+'" width="'+it.w+'" height="'+it.h+'"><path d="'+esc(it.d||'')+'" fill="none" stroke="'+esc(it.c||'#2B2926')+'" stroke-width="'+(+it.sz||5)+'" stroke-linecap="round" stroke-linejoin="round"/></svg>';
   return '';
 }
@@ -1669,7 +1689,7 @@ function bselUI(){
   const k=it.id+'|'+it.t;
   if(bar.dataset.k!==k){
     const cols=it.t==='sticky'?SCOLS:(it.t==='text'||it.t==='draw')?BCOLS:[];
-    bar.innerHTML='<button type="button" data-bd="del" aria-label="Delete">&#128465;</button>'+cols.map(c=>'<button type="button" class="cd" data-bd="col" data-c="'+c+'" style="background:'+c+'" aria-label="Color"></button>').join('')+(it.t==='photo'?'<button type="button" data-bd="zoom" aria-label="View larger">&#128269;</button>':'')+'<button type="button" data-bd="front" aria-label="Bring to front">&#8679;</button>'+(it.t==='sticky'||it.t==='text'?'<button type="button" data-bd="edit" aria-label="Edit text">&#9998;</button>':'');
+    bar.innerHTML='<button type="button" data-bd="del" aria-label="Delete">&#128465;</button>'+cols.map(c=>'<button type="button" class="cd" data-bd="col" data-c="'+c+'" style="background:'+c+'" aria-label="Color"></button>').join('')+(it.t==='photo'?'<button type="button" data-bd="crop" aria-label="Crop" title="Crop">&#9986;</button><button type="button" data-bd="zoom" aria-label="View larger" title="View larger">&#128269;</button>':'')+'<button type="button" data-bd="front" aria-label="Bring to front" title="Bring to front">&#8679;</button><button type="button" data-bd="back" aria-label="Send to back" title="Send to back">&#8681;</button>'+(it.t==='sticky'||it.t==='text'?'<button type="button" data-bd="edit" aria-label="Edit text">&#9998;</button>':'');
     bar.dataset.k=k;
   }
   const vp=$('#bvp').getBoundingClientRect(),r=el.getBoundingClientRect();
@@ -1698,6 +1718,42 @@ function bnew(t,x,y){
   it.id=bid();S.board.push(it);renderBoardItems();bedit(it.id);
 }
 function bmaxz(){return (S.board||[]).reduce((m,i)=>Math.max(m,i.z||1),1)}
+/* Crop a board photo: drag the box or its corners, then Save. The crop is stored as fractions of the photo. */
+function bcrop(it){
+  const c0=it.cr||{x:0,y:0,w:1,h:1};let c=Object.assign({},c0),sq=false;
+  const ov=document.createElement('div');ov.className='cropov';ov.setAttribute('role','dialog');ov.setAttribute('aria-modal','true');ov.setAttribute('aria-label','Crop photo');
+  ov.innerHTML='<div class="cropbox"><div class="cropstage"><img src="'+HUB_BLOB+it.img+'" alt="" draggable="false"><div class="cropsh"></div><div class="croprect"><i data-h="nw"></i><i data-h="ne"></i><i data-h="sw"></i><i data-h="se"></i></div></div><div class="row sp" style="margin-top:14px"><span class="row" style="gap:6px"><button class="btn ghost small" data-c="full">Whole photo</button><button class="btn ghost small" data-c="sq">Square</button></span><span class="row" style="gap:6px"><button class="btn quiet small" data-c="cancel">Cancel</button><button class="btn small" data-c="save">Save crop</button></span></div><p class="hint" style="margin-top:8px">Drag the box to move it. Drag a corner to resize it.</p></div>';
+  document.body.appendChild(ov);
+  const st=ov.querySelector('.cropstage'),im=st.querySelector('img'),rc=ov.querySelector('.croprect');
+  const draw=()=>{rc.style.left=c.x*100+'%';rc.style.top=c.y*100+'%';rc.style.width=c.w*100+'%';rc.style.height=c.h*100+'%'};
+  const nat=()=>(im.naturalHeight||3)/(im.naturalWidth||4);
+  const clampC=()=>{c.w=Math.min(1,Math.max(.05,c.w));c.h=Math.min(1,Math.max(.05,c.h));c.x=Math.min(1-c.w,Math.max(0,c.x));c.y=Math.min(1-c.h,Math.max(0,c.y))};
+  draw();
+  let g=null;
+  st.addEventListener('pointerdown',e=>{const r=st.getBoundingClientRect(),h=e.target.dataset&&e.target.dataset.h;if(!h&&!e.target.closest('.croprect'))return;e.preventDefault();st.setPointerCapture(e.pointerId);g={h,sx:e.clientX,sy:e.clientY,W:r.width,H:r.height,c:Object.assign({},c)}});
+  st.addEventListener('pointermove',e=>{if(!g)return;const dx=(e.clientX-g.sx)/g.W,dy=(e.clientY-g.sy)/g.H,o=g.c;
+    if(!g.h){c.x=o.x+dx;c.y=o.y+dy;c.w=o.w;c.h=o.h}
+    else{let x0=o.x,y0=o.y,x1=o.x+o.w,y1=o.y+o.h;if(g.h.includes('w'))x0=Math.min(x1-.05,Math.max(0,o.x+dx));if(g.h.includes('e'))x1=Math.max(x0+.05,Math.min(1,o.x+o.w+dx));if(g.h.includes('n'))y0=Math.min(y1-.05,Math.max(0,o.y+dy));if(g.h.includes('s'))y1=Math.max(y0+.05,Math.min(1,o.y+o.h+dy));
+      c={x:x0,y:y0,w:x1-x0,h:y1-y0};
+      if(sq){const want=c.w/nat();if(g.h.includes('n'))c.y=y1-want;c.h=want;if(c.y<0){c.y=0;c.h=y1;c.w=c.h*nat();if(g.h.includes('w'))c.x=x1-c.w}if(c.y+c.h>1){c.h=1-c.y;c.w=c.h*nat();if(g.h.includes('w'))c.x=x1-c.w}}}
+    clampC();draw()});
+  const end=()=>{g=null};st.addEventListener('pointerup',end);st.addEventListener('pointercancel',end);
+  const close=()=>{ov.remove();document.removeEventListener('keydown',key,true)};
+  const key=e=>{if(e.key==='Escape'){e.stopPropagation();close()}};document.addEventListener('keydown',key,true);
+  ov.addEventListener('click',e=>{const b=e.target.closest('[data-c]');if(!b){if(e.target===ov)close();return}
+    const k=b.dataset.c;
+    if(k==='cancel')close();
+    else if(k==='full'){sq=false;c={x:0,y:0,w:1,h:1};draw()}
+    else if(k==='sq'){sq=true;const n=nat();let w=Math.min(1,1/n),h=w*n;if(h>1){h=1;w=1/n}c={x:(1-w)/2,y:(1-h)/2,w,h};clampC();draw()}
+    else if(k==='save'){
+      const nasp=it.nasp||(it.cr?it.asp*it.cr.w/it.cr.h:it.asp)||nat();
+      const full=c.x<.001&&c.y<.001&&c.w>.999&&c.h>.999;
+      const asp=full?nasp:nasp*c.h/c.w,w=it.w||260;
+      const o=Object.assign({},it,{nasp,asp,cr:full?null:{x:+c.x.toFixed(4),y:+c.y.toFixed(4),w:+c.w.toFixed(4),h:+c.h.toFixed(4)},h:Math.round((w-16)*asp)+16});
+      if(full)delete o.cr;
+      bput(o);close();
+    }});
+}
 async function bAddPhotos(files,at){
   if(!canBoard()){toast('Adding to the board is for group members.');return}
   if(!S.assets){toast('Photo uploads are for group members.');return}
@@ -1770,7 +1826,7 @@ function bmove(e){
   g.moved=Math.max(g.moved||0,Math.hypot(dx,dy));
   if(g.k==='pan'){BD.tx=g.tx+dx;BD.ty=g.ty+dy;bset()}
   else if(g.k==='move'&&g.moved>3){g.live=true;const el=BD.els.get(g.id);g.nx=Math.round(g.x+dx/BD.sc);g.ny=Math.round(g.y+dy/BD.sc);el.style.left=g.nx+'px';el.style.top=g.ny+'px';bselUI()}
-  else if(g.k==='resize'&&g.moved>2){g.live=true;const it=bfind(g.id),el=BD.els.get(g.id);let w=Math.max(60,Math.round(g.w+dx/BD.sc));g.nw=w;el.style.width=w+'px';if(it.t==='photo'){g.nh=Math.round(w*(it.asp||.75))+16;el.style.height=g.nh+'px'}else if(it.t==='sticky'){g.nh=Math.max(60,Math.round(g.h+dy/BD.sc));g.nw=w;el.style.height=g.nh+'px'}bselUI()}
+  else if(g.k==='resize'&&g.moved>2){g.live=true;const it=bfind(g.id),el=BD.els.get(g.id);let w=Math.max(60,Math.round(g.w+dx/BD.sc));g.nw=w;el.style.width=w+'px';if(it.t==='photo'){g.nh=Math.round((w-16)*(it.asp||.75))+16;el.style.height=g.nh+'px'}else if(it.t==='sticky'){g.nh=Math.max(60,Math.round(g.h+dy/BD.sc));g.nw=w;el.style.height=g.nh+'px'}bselUI()}
 }
 function bup(e){
   BD.pts.delete(e.pointerId);
@@ -1803,6 +1859,8 @@ function binit(){
     if(b.dataset.bd==='del')bdel(it.id);
     else if(b.dataset.bd==='col')bput(Object.assign({},it,{c:b.dataset.c}));
     else if(b.dataset.bd==='front')bput(Object.assign({},it,{z:bmaxz()+1}));
+    else if(b.dataset.bd==='back')bput(Object.assign({},it,{z:Math.min(0,...(S.board||[]).map(x=>x.z||1))-1}));
+    else if(b.dataset.bd==='crop')bcrop(it);
     else if(b.dataset.bd==='edit')bedit(it.id);
     else if(b.dataset.bd==='zoom')openLB([{k:'img',src:HUB_BLOB+it.img,alt:''}],0);
   });
