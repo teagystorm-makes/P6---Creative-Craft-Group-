@@ -761,6 +761,49 @@ button img[src*="/_blob/"],a img[src*="/_blob/"],.th img,.bit img{cursor:inherit
  .bfeed{top:56px}
  #toast,.toast{bottom:calc(80px + env(safe-area-inset-bottom))!important}
 }
+/* ===== Check-in booklet ===== */
+.cibook{position:relative;padding-left:0}
+.citabs{display:flex;gap:4px;overflow-x:auto;padding:4px 12px 0;margin-bottom:6px;scrollbar-width:thin;position:relative;z-index:2}
+.citabs button{flex:none;border:2px solid var(--ink);border-radius:10px 10px 0 0;background:var(--t);color:#fff;font:700 13px/1 var(--body);padding:9px 14px 8px;cursor:pointer;opacity:.85;transform:translateY(4px);transition:transform .15s}
+.citabs button[style*="#F2C94C"],.citabs button[style*="#9CCB8F"],.citabs button[style*="#F29BB0"],.citabs button[style*="#7FA6E6"],.citabs button[style*="#C9A5E3"]{color:#2B2926}
+.citabs button.dim{opacity:.5}
+.citabs button:hover{transform:translateY(0)}
+.citabs button[aria-current="page"]{opacity:1;transform:translateY(0);box-shadow:0 -3px 0 rgba(0,0,0,.12) inset}
+.cibook .obk{min-height:min(62vh,600px);margin-top:0}
+.cibook .pgl,.cibook .pgr{padding:30px 34px 44px}
+.cibook .pgno{position:absolute;bottom:14px;left:34px;font:400 18px/1 var(--display);color:var(--muted)}
+.cicover{display:flex;flex-direction:column;justify-content:center}
+.cititle{font:400 clamp(34px,5vw,58px)/1.05 var(--display);margin-top:8px}
+.kick2{font:700 13px/1.2 var(--body);letter-spacing:.12em;text-transform:uppercase;color:var(--terra)}
+.citoc{list-style:none;margin:10px 0 0;padding:0}
+.citoc li{border-bottom:1px dotted var(--line)}
+.citoc button{width:100%;display:flex;justify-content:space-between;gap:10px;background:none;border:0;padding:9px 2px;cursor:pointer;font:600 16px/1.3 var(--body);color:var(--ink);text-align:left}
+.citoc button:hover span{text-decoration:underline}
+.citoc i{font-style:normal;font-weight:400;color:var(--muted);font-size:14px;white-space:nowrap}
+.cihd{display:flex;align-items:center;gap:16px;margin-bottom:18px}
+.ciav{width:84px;height:84px;border-radius:50%;object-fit:cover;border:4px solid #fff;box-shadow:0 0 0 2px var(--ink),4px 5px 0 rgba(0,0,0,.14);flex:none;display:grid;place-items:center;font-size:28px}
+.ciname{font:400 clamp(30px,4vw,46px)/1 var(--display);margin-top:4px}
+.cif{margin-top:16px}.cif .hand{font-size:21px;line-height:1.35;margin-top:4px}
+.ciph{display:grid;grid-template-columns:1fr 1fr;gap:14px}
+.ciph.one{grid-template-columns:1fr}
+.ciph figure{margin:0;background:#fff;padding:6px;box-shadow:0 0 0 2px var(--line),4px 6px 0 rgba(0,0,0,.12)}
+.ciph figure:nth-child(odd){transform:rotate(-1.2deg)}.ciph figure:nth-child(even){transform:rotate(1.4deg)}
+.ciph figure:first-child:not(:only-child){grid-column:1/-1}
+.ciph img{display:block;width:100%;max-height:46vh;object-fit:cover}
+.ciph.one img{max-height:54vh;object-fit:contain;background:#fff}
+.ciempty .dd{position:static!important;width:56px!important;height:56px!important;transform:none!important}
+.ciempty{display:flex;flex-direction:column;align-items:center;gap:8px;color:var(--muted);padding:30px 0;font-size:14px}
+.cinotes{margin-top:22px}
+.cinwrap{display:flex;flex-wrap:wrap;gap:12px;margin-top:8px}
+.sticky.cin{width:auto;max-width:240px;min-height:0;font-size:15px}
+.sticky.cin small{display:block;font-weight:700;margin-bottom:4px;opacity:.7}
+.cinav{display:flex;align-items:center;justify-content:space-between;gap:12px;margin:4px 0 14px}
+.cipos{font:400 22px/1.1 var(--display);text-align:center}
+#v-checkins:fullscreen{background:var(--paper);overflow:auto;padding:18px 3vw}
+#v-checkins:fullscreen .pills{display:none}
+#v-checkins:fullscreen .cibook .obk{min-height:calc(100vh - 150px)}
+#v-checkins:fullscreen .ciph img{max-height:62vh}
+@media(max-width:700px){.cibook .pgl,.cibook .pgr{padding:22px 18px 40px}.ciav{width:60px;height:60px}.cinav{gap:6px}.cinav .btn{padding:7px 12px;font-size:14px;min-height:38px}.cinav [data-act=ci-present]{display:none}.cipos{font-size:16px;flex:1}.cibook .pgno{left:18px}#ci-live .pills{flex-wrap:nowrap;overflow-x:auto}}
 </style>
 <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns=%22http://www.w3.org/2000/svg%22 viewBox=%220 0 100 100%22%3E%3Ctext y=%22.9em%22 font-size=%2290%22%3E%F0%9F%A7%B5%3C/text%3E%3C/svg%3E">
 <script src="vendor/supabase.js"></script>
@@ -1226,19 +1269,63 @@ R.mypage=function(){
    +'<div class="sect"><header><h3>My six check-in spaces</h3></header><div class="grid" style="grid-template-columns:repeat(auto-fill,minmax(min(340px,100%),1fr))">'+spaces+'</div></div>';
 };
 
-/* ---------- Check-ins (all members, one gathering at a time) ---------- */
+/* ---------- Check-ins: a flip-through booklet, one gathering at a time ---------- */
+function ciPeople(mid){
+  /* everyone with a card, plus anyone who wrote a check-in without one; you first when adding, otherwise A to Z */
+  const ids=new Set(S.members.map(m=>m.id));S.checkins.forEach(c=>{if(c.meetings&&c.meetings[mid])ids.add(c.id)});
+  return Array.from(ids).map(id=>({id,name:nameOf(id),e:S.checkins.find(x=>x.id===id&&x.meetings&&x.meetings[mid])})).sort((a,b)=>(a.name||'').localeCompare(b.name||''));
+}
+function ciLeft(p,m,num,total){
+  const v=p.e?p.e.meetings[m.id]:null,a=(v&&v.answers)||{},c=S.cfg,mem=byId(p.id);
+  const dl=c.checkinFields.filter(f=>a[f.id]).map(f=>'<div class="cif"><span class="rib">'+esc(f.label)+'</span><div class="hand pre">'+esc(a[f.id])+'</div></div>').join('');
+  return '<div class="pgl"><div class="cihd">'+(mem&&isId(mem.photo)?'<img class="ciav" src="'+HUB_BLOB+mem.photo+'" alt="">':'<span class="ciav avatar">'+esc(initials(p.name))+'</span>')+'<div><div class="kick2">Check-in 0'+(S.cfg.meetings.indexOf(m)+1)+' &middot; '+esc(m.month)+'</div><h3 class="ciname">'+esc(p.name)+'</h3>'+(v?'<div class="meta">Updated '+rel(v.at)+'</div>':'')+'</div></div>'
+   +(dl||(v&&v.show)?dl+(v&&v.show?'<div class="cif"><span class="rib">Show and tell</span><div class="hand pre">'+esc(v.show)+'</div></div>':''):'<p class="muted hand" style="margin-top:20px">'+(p.id===S.uid?'You have not added your update for '+esc(m.month)+' yet.':esc(p.name.split(' ')[0])+' has not added an update yet. They can share out loud.')+'</p>')
+   +(p.id===S.uid&&canAdd()?'<div class="row" style="margin-top:16px"><button class="btn small" data-act="add-checkin">'+(v?'Edit my update':'Add my update')+'</button></div>':'')
+   +'<span class="pgno">'+num+' / '+total+'</span></div>';
+}
+function ciRight(p,m){
+  const v=p.e?p.e.meetings[m.id]:null,ph=((v&&v.photos)||[]).filter(isId);
+  const notes=((v&&v.notes)||[]).map(n=>'<div class="sticky cin"><small>'+new Date(n.t).toLocaleDateString(undefined,{month:'short',day:'numeric'})+'</small>'+esc(n.text)+'</div>').join('');
+  return '<div class="pgr">'
+   +(ph.length?'<div class="ciph'+(ph.length===1?' one':'')+'">'+ph.map((x,i)=>'<figure>'+img(x,'',p.name+' photo '+(i+1))+'</figure>').join('')+'</div>':'<div class="ciempty">'+doodle('brush','blue')+'<span>No photos for this gathering.</span></div>')
+   +'<div class="cinotes"><div class="label">Notes between meetings</div>'+(notes?'<div class="cinwrap">'+notes+'</div>':'<p class="muted" style="font-size:14px">None yet.</p>')
+   +(p.id===S.uid&&canAdd()?'<button class="btn ghost small" style="margin-top:10px" data-act="add-ci-note">Add a note between meetings</button>':'')+'</div></div>';
+}
 R.checkins=function(){
   const ms=S.cfg.meetings,live=$('#ci-live');
   if(!ms.length){live.innerHTML='<div class="empty"><b>No gatherings yet.</b>Add them under Customize.</div>';return}
   if(!ms.find(m=>m.id===S.mid))S.mid=(nextMeeting()||ms[0]).id;
   const i=ms.findIndex(m=>m.id===S.mid),m=ms[i];
+  const ppl=ciPeople(m.id),total=ppl.length+1;
+  if(S.ciMid!==m.id){S.ciMid=m.id;S.ciPage=0}
+  S.ciPage=Math.max(0,Math.min(S.ciPage||0,total-1));
+  const pg=S.ciPage,done=ppl.filter(p=>p.e).length;
   const pills='<div class="pills" role="group" aria-label="Choose a gathering">'+ms.map(x=>'<button class="pill" data-act="pick-meeting" data-mid="'+esc(x.id)+'" aria-pressed="'+(x.id===S.mid)+'">'+esc(x.month)+'</button>').join('')+'</div>';
-  const entries=S.checkins.filter(x=>x.meetings&&x.meetings[m.id]).sort((a,b)=>(a.id===S.uid?-1:b.id===S.uid?1:0)||(b.meetings[m.id].at-a.meetings[m.id].at));
-  const cards=entries.map(e=>ciCard(e,m.id)).join('');
-  live.innerHTML=pills+'<div class="band"><div class="kick">Check-in 0'+(i+1)+' &middot; '+esc(m.month)+'</div><h2>'+esc(m.title)+'</h2>'+doodle('spool','pink')+'</div>'
-   +'<div class="dash"><div class="row sp"><div>'+(m.prompt?'<p><b>'+esc(m.prompt)+'</b></p>':'')+'<p class="muted">'+(m.date?esc(longDate(m.date)):'Date to be confirmed')+'</p></div>'+(canAdd()?'<div class="row"><button class="btn" data-act="add-checkin">'+(S.checkins.find(x=>x.id===S.uid&&x.meetings&&x.meetings[m.id])?'Edit my update':'Add my update')+'</button><button class="btn ghost" data-act="add-ci-note">Add a note between meetings</button></div>':'')+'</div></div>'
-   +(cards?'<div class="grid" style="grid-template-columns:repeat(auto-fill,minmax(min(320px,100%),1fr))">'+cards+'</div>':'<div class="empty"><b>No updates for '+esc(m.month)+' yet.</b>Add yours before or during the gathering. Small wins and unfinished work both count.</div>');
+  let spread;
+  if(pg===0){
+    spread='<div class="pgl cicover"><div class="kick2">Check-in 0'+(i+1)+' &middot; '+esc(m.month)+'</div><h2 class="cititle">'+esc(m.title)+'</h2>'+(m.prompt?'<p class="hand" style="font-size:22px;margin-top:14px">'+esc(m.prompt)+'</p>':'')+'<p class="muted" style="margin-top:14px">'+(m.date?esc(longDate(m.date)):'Date to be confirmed')+'</p>'+doodle('spool','pink','','width:70px;height:70px;margin-top:24px')+'<span class="pgno">Cover</span></div>'
+     +'<div class="pgr"><div class="label">In this booklet &middot; '+done+' of '+ppl.length+' updates in</div><ol class="citoc">'+(ppl.length?ppl.map((p,k)=>'<li><button data-act="ci-pg" data-p="'+(k+1)+'"><span>'+esc(p.name)+'</span><i>'+(p.e?'page '+(k+2):'no update yet')+'</i></button></li>').join(''):'<li class="muted">Pages appear as people add their cards.</li>')+'</ol>'
+     +(canAdd()?'<div class="row" style="margin-top:18px"><button class="btn small" data-act="add-checkin">'+(S.checkins.find(x=>x.id===S.uid&&x.meetings&&x.meetings[m.id])?'Edit my update':'Add my update')+'</button><button class="btn ghost small" data-act="add-ci-note">Add a note between meetings</button></div>':'')+'</div>';
+  }else{
+    const p=ppl[pg-1];spread=ciLeft(p,m,pg+1,total)+ciRight(p,m);
+  }
+  const tabs='<nav class="citabs" aria-label="People in this booklet"><button data-act="ci-pg" data-p="0"'+(pg===0?' aria-current="page"':'')+' style="--t:#2B2926">Cover</button>'+ppl.map((p,k)=>'<button data-act="ci-pg" data-p="'+(k+1)+'"'+(pg===k+1?' aria-current="page"':'')+' style="--t:'+TABC[k%TABC.length]+'"'+(p.e?'':' class="dim"')+'>'+esc(p.name.split(' ')[0])+'</button>').join('')+'</nav>';
+  const nav='<div class="cinav"><button class="btn ghost" data-act="ci-pg" data-p="'+(pg-1)+'"'+(pg===0?' disabled':'')+' aria-label="Previous page">&larr; Back</button><span class="cipos">'+(pg===0?'Cover':esc(ppl[pg-1].name))+' &middot; '+(pg+1)+' of '+total+'</span><span class="row" style="gap:8px"><button class="btn" data-act="ci-pg" data-p="'+(pg+1)+'"'+(pg>=total-1?' disabled':'')+' aria-label="Next page">Next &rarr;</button><button class="btn ghost small" data-act="ci-present" title="Tip: use the arrow keys to flip pages">'+(document.fullscreenElement?'Exit full screen':'Present')+'</button></span></div>';
+  live.innerHTML=pills
+   +'<div id="cibook" class="cibook">'+nav+tabs+'<div class="obk'+(S.ciTurn?' flip':'')+'" style="--c:#2C4A7C">'+spread+'</div></div>';
+  S.ciTurn=false;
 };
+function ciGo(p){S.ciPage=p;S.ciTurn=true;R.checkins();const b=$('#cibook');if(b&&b.getBoundingClientRect().top<0)b.scrollIntoView({block:'start'})}
+document.addEventListener('keydown',e=>{
+  if(S.view!=='checkins'||!$('#ov').hidden||(typeof LB!=='undefined'&&LB.on))return;
+  const t=e.target;if(t&&(t.tagName==='INPUT'||t.tagName==='TEXTAREA'||t.tagName==='SELECT'||t.isContentEditable))return;
+  if(e.key==='ArrowRight'||e.key==='PageDown'||e.key===' '){const ms=S.cfg.meetings.find(x=>x.id===S.mid);if(!ms)return;const tot=ciPeople(ms.id).length+1;if((S.ciPage||0)<tot-1){e.preventDefault();ciGo((S.ciPage||0)+1)}}
+  else if(e.key==='ArrowLeft'||e.key==='PageUp'){if((S.ciPage||0)>0){e.preventDefault();ciGo(S.ciPage-1)}}
+  else if(e.key==='Home'){e.preventDefault();ciGo(0)}
+});
+document.addEventListener('fullscreenchange',()=>{if(S.view==='checkins')R.checkins()});
+(function(){let x0=null,y0=0;document.addEventListener('touchstart',e=>{const b=e.target.closest&&e.target.closest('#cibook .obk');x0=b?e.touches[0].clientX:null;y0=b?e.touches[0].clientY:0},{passive:true});
+document.addEventListener('touchend',e=>{if(x0===null)return;const dx=e.changedTouches[0].clientX-x0,dy=e.changedTouches[0].clientY-y0;x0=null;if(Math.abs(dx)<60||Math.abs(dy)>Math.abs(dx))return;const m=S.cfg.meetings.find(x=>x.id===S.mid);if(!m)return;const tot=ciPeople(m.id).length+1,p=S.ciPage||0;if(dx<0&&p<tot-1)ciGo(p+1);else if(dx>0&&p>0)ciGo(p-1)},{passive:true})})();
 function myCheckin(){return S.checkins.find(x=>x.id===S.uid)||{meetings:{}}}
 async function saveCheckin(mid,fn){
   const cur=clone(myCheckin().meetings||{}),v=cur[mid]||{answers:{},show:'',photos:[],notes:[]};
@@ -1953,6 +2040,8 @@ const ACT={
   'exp-circle':async()=>{toast('Building your pages');saveFile(S.cfg.name.replace(/\W+/g,'-')+'-yearbook.html',await circleHTML())},
   /* check-ins */
   'pick-meeting':el=>{S.mid=el.dataset.mid;R.checkins()},
+  'ci-pg':el=>ciGo(+el.dataset.p),
+  'ci-present':()=>{if(document.fullscreenElement)document.exitFullscreen();else{const b=$('#v-checkins');(b.requestFullscreen?b.requestFullscreen():Promise.reject()).catch(()=>toast('Full screen is not available in this browser.'))}},
   'add-checkin':()=>{if(need())editCheckin(S.mid)},
   'add-ci-note':()=>{if(need())addCiNote(S.mid)},
   'my-ci':el=>{if(need()){S.mid=el.dataset.mid;editCheckin(el.dataset.mid,el.dataset.reopen==='1')}},
