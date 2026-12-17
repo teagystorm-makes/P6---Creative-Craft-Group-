@@ -226,9 +226,9 @@
 
   function signInScreen(mode) {
     var create = mode === 'create';
-    showGate(title() + '<p>' + (create ? 'Create your account for the group. You will need the invite code from the host.' : 'Sign in to the group.') + '</p>'
+    showGate(title() + '<p>' + (create ? 'Everyone makes their own account. Use your own email and make up a new password just for this site. It does not need to match your email password. On the next step you will enter the invite code from the host.' : 'Sign in with the email and the password you chose when you made your account.') + '</p>'
       + '<form novalidate><label for="g_email">Email</label><input id="g_email" type="email" autocomplete="email" required>'
-      + '<label for="g_pw">Password</label><input id="g_pw" type="password" autocomplete="' + (create ? 'new-password' : 'current-password') + '" minlength="8" required>'
+      + '<label for="g_pw">' + (create ? 'Make up a password (at least 8 characters)' : 'Your password') + '</label><input id="g_pw" type="password" autocomplete="' + (create ? 'new-password' : 'current-password') + '" minlength="8" required>'
       + '<button class="gbtn" type="submit">' + (create ? 'Create account' : 'Sign in') + '</button><div class="gerr" role="alert"></div></form>'
       + '<div class="grow"><button class="glink" type="button" data-g="toggle">' + (create ? 'I already have an account' : 'New here? Create an account') + '</button>'
       + (create ? '' : '<button class="glink" type="button" data-g="forgot">Forgot password?</button>') + '</div>');
@@ -266,8 +266,8 @@
     });
   }
   function joinScreen() {
-    showGate(title() + '<p>Welcome! Enter the invite code from the host and the name the group knows you by.</p>'
-      + '<form novalidate><label for="g_code">Invite code</label><input id="g_code" type="text" autocomplete="off" value="' + esc(inviteFromUrl()) + '" required>'
+    showGate(title() + '<p>Welcome! Enter the group invite code from the host. It is the same code for everyone, and it is not a password. Then add the name the group knows you by.</p>'
+      + '<form novalidate><label for="g_code">Group invite code</label><input id="g_code" type="text" autocomplete="off" value="' + esc(inviteFromUrl()) + '" required>'
       + '<label for="g_name">Your name</label><input id="g_name" type="text" autocomplete="name" maxlength="80" required>'
       + '<button class="gbtn" type="submit">Join the group</button><div class="gerr" role="alert"></div></form>'
       + '<div class="grow"><button class="glink" type="button" data-g="out">Sign out</button></div>');
