@@ -149,6 +149,9 @@
     isOwner: function () { return Promise.resolve(ME.role === 'host'); },
     canEdit: function () { return Promise.resolve(ME.role === 'host'); },
     me: function () { return Promise.resolve({ id: ME.id, name: ME.name }); },
+    roster: function () {
+      return sb.rpc('host_member_list').then(function (r) { if (r.error) throw err(r.error); return r.data || []; });
+    },
     profiles: function (ids) {
       return sb.from('profiles').select('id,name').in('id', ids).then(function (r) {
         if (r.error) throw err(r.error);

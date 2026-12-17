@@ -48,6 +48,7 @@ As the host you get:
 
 ## Updates that need a Supabase step
 - **Latest changes pane on the Board** (added Dec 16): if you set up the database before this, open `supabase/activity.sql`, paste it into the Supabase SQL Editor and press Run. New setups already include it in `setup.sql`.
+- **Contacts lists everyone who joined** (added Dec 16): if you set up the database before this, run `supabase/contacts.sql` the same way.
 
 ## Who can see what
 - Only signed-in people who joined with the invite code can see anything.

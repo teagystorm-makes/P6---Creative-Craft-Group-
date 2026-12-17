@@ -962,6 +962,7 @@ const R={};
 function go(v,mid){
   if(!VIEWS.includes(v))v='board';
   S.view=v;if(mid)S.mid=mid;
+  if(v==='contacts'&&S.user)loadRoster();
   $$('main>section.view').forEach(s=>{s.hidden=s.id!=='v-'+v});
   $$('#tabs button').forEach(b=>{if(b.dataset.view===(INSIDE.includes(v)?'resources':v))b.setAttribute('aria-current','page');else b.removeAttribute('aria-current')});
   if(location.hash!=='#'+v)location.hash=v;
@@ -1763,12 +1764,21 @@ function openJoin(first){
     },after:()=>{toast('Saved. Only the host can see your details.')}});
 }
 function needContact(){return !!S.db&&!!S.uid&&S.canWrite!==false&&!S.isOwner&&S.live&&S.mineLoaded&&!myContact()}
+function loadRoster(){if(!S.isOwner||!S.user||!S.user.roster)return;S.user.roster().then(r=>{S.roster=r;S.rosterErr=false;changed()},()=>{S.rosterErr=true;changed()})}
+/* Everyone who joined (name and sign-in email), plus the phone and email they added with "Add my details". */
+function allContacts(){
+  const by={};
+  (S.roster||[]).forEach(m=>{by[m.id]={id:m.id,name:m.name||'',email:m.email||'',signin:m.email||'',phone:'',at:m.joined_at?new Date(m.joined_at).getTime():0,host:m.role==='host',details:false}});
+  S.contacts.forEach(c=>{const o=by[c.id]||(by[c.id]={id:c.id,name:'',email:'',signin:'',phone:'',at:c.at||0,host:false});o.name=c.name||o.name;o.email=c.email||o.email;o.phone=c.phone||'';o.details=true;if(!o.at)o.at=c.at||0});
+  return Object.values(by).sort((a,b)=>(a.name||'').localeCompare(b.name||''));
+}
 R.contacts=function(){
   const host=$('#contacts-live');
   if(!S.isOwner){host.innerHTML='<div class="empty"><b>Only the host can see this page.</b></div>';return}
-  const l=S.contacts.slice().sort((a,b)=>(a.name||'').localeCompare(b.name||''));
+  const l=allContacts();
   $('#expContacts').disabled=!l.length||!S.dl;$('#copyEmails').disabled=!l.length;
-  host.innerHTML=l.length?'<div class="tablewrap"><table class="ctable"><thead><tr><th>Name</th><th>Phone</th><th>Email</th><th>Added</th><th></th></tr></thead><tbody>'+l.map(x=>'<tr><td>'+esc(x.name)+'</td><td>'+esc(x.phone||'')+'</td><td>'+esc(x.email||'')+'</td><td>'+esc(x.at?new Date(x.at).toLocaleDateString():'')+'</td><td><button class="btn quiet small" data-act="del-contact" data-id="'+esc(x.id)+'">Remove</button></td></tr>').join('')+'</tbody></table></div>':'<div class="empty"><b>No details yet.</b>When someone joins, they are asked for their name, phone and email. They appear here, and only you can see this page.</div>';
+  const warn=S.rosterErr?'<div class="banner info" style="margin-bottom:12px">To list everyone who has signed in, run supabase/contacts.sql in the Supabase SQL Editor. Until then this page only shows people who added their details.</div>':'';
+  host.innerHTML=warn+(l.length?'<div class="tablewrap"><table class="ctable"><thead><tr><th>Name</th><th>Phone</th><th>Email</th><th>Joined</th><th></th></tr></thead><tbody>'+l.map(x=>'<tr><td>'+esc(x.name)+(x.host?' <small class="muted">(host)</small>':'')+'</td><td>'+(x.phone?esc(x.phone):'<span class="muted">Not added yet</span>')+'</td><td>'+esc(x.email||'')+(x.signin&&x.email&&x.signin.toLowerCase()!==x.email.toLowerCase()?'<br><small class="muted">Signs in with '+esc(x.signin)+'</small>':'')+'</td><td>'+esc(x.at?new Date(x.at).toLocaleDateString():'')+'</td><td>'+(x.details?'<button class="btn quiet small" data-act="del-contact" data-id="'+esc(x.id)+'">Clear details</button>':'')+'</td></tr>').join('')+'</tbody></table></div>':'<div class="empty"><b>No details yet.</b>When someone joins, they are asked for their name, phone and email. They appear here, and only you can see this page.</div>');
 };
 /* minimal .xlsx writer: a zip of a few XML files, stored without compression */
 function crc32(buf){let t=crc32.t;if(!t){t=crc32.t=[];for(let n=0;n<256;n++){let c=n;for(let k=0;k<8;k++)c=c&1?0xEDB88320^(c>>>1):c>>>1;t[n]=c>>>0}}let crc=-1;for(let i=0;i<buf.length;i++)crc=t[(crc^buf[i])&255]^(crc>>>8);return(crc^-1)>>>0}
@@ -1799,8 +1809,8 @@ function xlsxBlob(sheetName,rows,widths){
     {name:'xl/worksheets/sheet1.xml',data:sheet}]);
 }
 function contactsXlsx(){
-  const l=S.contacts.slice().sort((a,b)=>(a.name||'').localeCompare(b.name||''));
-  const rows=[['Name','Phone','Email','Added']].concat(l.map(x=>[x.name||'',x.phone||'',x.email||'',x.at?new Date(x.at).toISOString().slice(0,10):'']));
+  const l=allContacts();
+  const rows=[['Name','Phone','Email','Joined']].concat(l.map(x=>[x.name||'',x.phone||'',x.email||'',x.at?new Date(x.at).toISOString().slice(0,10):'']));
   return xlsxBlob('Contacts',rows,[28,18,34,12]);
 }
 
@@ -1954,8 +1964,8 @@ const ACT={
   'add-res':el=>{if(need())resForm(el&&el.dataset&&el.dataset.cat?{cat:el.dataset.cat}:undefined)},
   'join':el=>{if(need())openJoin(el&&el.dataset&&el.dataset.first==='1')},
   'exp-contacts':async()=>{if(!S.isOwner||!S.dl)return;await saveFile('circle-contacts.xlsx',contactsXlsx())},
-  'copy-emails':async()=>{const t=S.contacts.map(x=>x.email).filter(Boolean).join(', ');try{await navigator.clipboard.writeText(t);toast('Copied '+S.contacts.filter(x=>x.email).length+' emails.')}catch(e){toast('Copying is blocked here. Use the Excel file instead.')}},
-  'del-contact':el=>del('contacts/'+el.dataset.id,'Remove these contact details?'),
+  'copy-emails':async()=>{const L=allContacts().filter(x=>x.email),t=L.map(x=>x.email).join(', ');try{await navigator.clipboard.writeText(t);toast('Copied '+L.length+' emails.')}catch(e){toast('Copying is blocked here. Use the Excel file instead.')}},
+  'del-contact':el=>del('contacts/'+el.dataset.id,'Clear the phone and email this person added? They stay in the group.'),
   'open-book':el=>{BK.turn=false;openBook(el.dataset.id)},
   'bk-page':el=>{if(el.disabled)return;openBook(el.dataset.id,+el.dataset.i)},
   'bk-add':el=>{const r=find(S.resources,el.dataset.id);if(r&&need())pageForm(r)},
@@ -2036,6 +2046,7 @@ async function boot(){
   S.unsubs.push(S.db.doc('site/config').onSnapshot(s=>{S.cfg=s.exists?Object.assign(clone(DEF),s.data()):clone(DEF);S.live=S.live||!s.metadata.fromCache;changed()},e=>{S.errs.cfg=e&&e.code;changed()}));
   ['members','checkins','posts','resources','recipes','gifts','notes','board'].forEach(k=>sub(k,k));
   if(S.isOwner)sub('contacts','contacts');
+  if(S.isOwner)loadRoster();
   if(S.uid)S.unsubs.push(S.db.collection('data/users/'+S.uid).onSnapshot(s=>{S.mine=s.docs.map(d=>Object.assign({id:d.id},d.data()));if(!s.metadata.fromCache)S.mineLoaded=true;const st=s.docs.find(d=>d.id==='state');if(st&&typeof st.data().seen==='number')S.seen=st.data().seen;changed()},e=>{S.errs.mine=e&&e.code;changed()}));
   changed();
 }
