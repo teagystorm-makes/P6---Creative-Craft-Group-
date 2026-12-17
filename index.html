@@ -168,6 +168,13 @@ details.rec .rt{font:700 17px/1.3 var(--body)}
 details.rec .rb{padding:0 16px 16px;display:grid;gap:14px;grid-template-columns:repeat(auto-fit,minmax(min(260px,100%),1fr))}
 details.rec ul,details.rec ol{margin:6px 0 0;padding-left:22px}
 details.rec img{max-width:100%;border-radius:8px}
+details.rec .rby{margin-left:auto;display:inline-flex;align-items:center;gap:6px;font-size:13px;color:var(--muted);font-weight:600}
+details.rec .rby .avatar{width:24px;height:24px;font-size:10px}
+details.rec .recph{grid-column:1/-1;display:grid;grid-template-columns:repeat(auto-fill,minmax(140px,1fr));gap:10px}
+details.rec .recph img{width:100%;aspect-ratio:1;object-fit:cover;border:4px solid #fff;box-shadow:0 4px 10px -5px rgba(0,0,0,.45)}
+details.rec .recph img:first-child{grid-column:span 2;grid-row:span 2}
+details.rec .recfoot{grid-column:1/-1;display:flex;flex-wrap:wrap;gap:10px;align-items:center;justify-content:space-between;border-top:1px dashed var(--line);padding-top:12px}
+@media(max-width:700px){details.rec .rby{margin-left:40px;flex-basis:100%}details.rec .recfoot .row{width:100%}details.rec .recfoot .btn{flex:1}}
 .giftcol{display:flex;flex-direction:column;gap:10px;border:2px dashed var(--dash);border-radius:20px;padding:16px;background:var(--panel)}
 .giftcol h4{font:700 17px/1.2 var(--body);display:flex;justify-content:space-between;gap:8px}
 .gift{border-top:1px solid var(--line);padding-top:10px;display:flex;flex-direction:column;gap:4px}
@@ -1368,6 +1375,7 @@ function groupRecipes(list,mode){
   else names.sort((a,b)=>a.localeCompare(b));
   return names.map(n=>({name:n,items:m[n].sort((a,b)=>(a.title||'').localeCompare(b.title||''))}));
 }
+const recPhotos=r=>(Array.isArray(r.photos)&&r.photos.length?r.photos:[r.photo]).filter(isId);
 const recMeta=r=>[r.chapter,SEASONS.indexOf(r.season)>0?r.season:'',r.serves?'Serves '+r.serves:'',r.time].filter(Boolean).join(' · ');
 R.recipes=function(){
   const q=($('#rec-q').value||'').trim().toLowerCase(),mode=$('#rec-sort').value;
@@ -1379,7 +1387,7 @@ R.recipes=function(){
     toc+='<h4>'+esc(g.name)+'</h4>';body+='<section class="chap"><h3>'+esc(g.name)+'</h3>';
     g.items.forEach(r=>{
       n++;toc+='<button data-act="goto-rec" data-id="'+esc(r.id)+'"><span>'+n+'</span>'+esc(r.title)+'</button>';
-      body+='<details class="rec" id="r-'+esc(r.id)+'" data-id="'+esc(r.id)+'"'+(S.openRec.has(r.id)?' open':'')+'><summary><span class="num">'+n+'</span><span class="rt">'+esc(r.title)+'</span><span class="meta">'+esc(recMeta(r))+'</span></summary><div class="rb"><div><div class="label">Ingredients</div><ul>'+lines(r.ingredients).map(x=>'<li>'+esc(x)+'</li>').join('')+'</ul></div><div><div class="label">Method</div><ol>'+lines(r.method).map(x=>'<li>'+esc(x.replace(/^\d+[.)]\s*/,''))+'</li>').join('')+'</ol></div>'+(r.note?'<div><div class="label">The story</div><div class="pre">'+esc(r.note)+'</div></div>':'')+(isId(r.photo)?'<div>'+img(r.photo,'',r.title)+'</div>':'')+'<div class="meta" style="grid-column:1/-1">From '+esc(nameOf(r.by))+(mine(r)?' &middot; <button class="btn quiet small" data-act="edit-rec" data-id="'+esc(r.id)+'">Edit</button><button class="btn quiet small" data-act="del-rec" data-id="'+esc(r.id)+'">Delete</button>':'')+'</div></div></details>';
+      body+='<details class="rec" id="r-'+esc(r.id)+'" data-id="'+esc(r.id)+'"'+(S.openRec.has(r.id)?' open':'')+'><summary><span class="num">'+n+'</span><span class="rt">'+esc(r.title)+'</span><span class="meta">'+esc(recMeta(r))+'</span><span class="rby">'+avatar(r.by)+'<span>Added by '+esc(nameOf(r.by))+'</span></span></summary><div class="rb"><div><div class="label">Ingredients</div><ul>'+lines(r.ingredients).map(x=>'<li>'+esc(x)+'</li>').join('')+'</ul></div><div><div class="label">Method</div><ol>'+lines(r.method).map(x=>'<li>'+esc(x.replace(/^\d+[.)]\s*/,''))+'</li>').join('')+'</ol></div>'+(r.note?'<div><div class="label">The story</div><div class="pre">'+esc(r.note)+'</div></div>':'')+(recPhotos(r).length?'<div class="recph">'+recPhotos(r).map((p,i)=>img(p,'',r.title+' photo '+(i+1))).join('')+'</div>':'')+'<div class="recfoot"><span class="meta">Added by <b>'+esc(nameOf(r.by))+'</b>'+(r.at?' &middot; '+esc(rel(r.at)):'')+(r.editedAt?' &middot; edited '+esc(rel(r.editedAt)):'')+'</span>'+(mine(r)?'<span class="row" style="gap:6px"><button class="btn small" data-act="rec-photos" data-id="'+esc(r.id)+'">Add photos</button><button class="btn ghost small" data-act="edit-rec" data-id="'+esc(r.id)+'">Edit recipe</button><button class="btn quiet small" data-act="del-rec" data-id="'+esc(r.id)+'">Delete</button></span>':'')+'</div></div></details>';
     });
     body+='</section>';
   });
@@ -1396,12 +1404,12 @@ function recForm(r){
     {id:'ingredients',label:'Ingredients',type:'area',rows:6,value:r.ingredients,hint:'One per line.'},
     {id:'method',label:'Method',type:'area',rows:6,value:r.method,hint:'One step per line.'},
     {id:'note',label:'The story',type:'area',rows:3,value:r.note,ph:'Who it is from, when you make it'},
-    {id:'photo',label:'Photo',type:'photo',value:r.photo}],
+    {id:'photos',label:'Photos',type:'photos',value:recPhotos(r),hint:'Add as many as you like, from your phone\'s camera roll or your computer. The first one is the cover.'}],
     onInput:(id,val)=>{if(id==='chapter')touched=true;if(id==='title'&&!touched){const g=guessChapter(val);if(g)$('#f_chapter').value=g}},
     onSubmit:async v=>{
       if(!v.title)throw {msg:'Give the recipe a name.'};
       const ref=r.id?S.db.doc('recipes/'+r.id):S.db.collection('recipes').doc();
-      await ref.set({title:v.title,chapter:v.chapter,season:v.season,serves:v.serves,time:v.time,ingredients:v.ingredients,method:v.method,note:v.note,photo:v.photo[0]||'',by:r.by||S.uid,at:Date.now()});
+      await ref.set({title:v.title,chapter:v.chapter,season:v.season,serves:v.serves,time:v.time,ingredients:v.ingredients,method:v.method,note:v.note,photo:v.photos[0]||'',photos:v.photos,by:r.by||S.uid,at:r.at||Date.now(),editedAt:r.id?Date.now():0});
     }});
 }
 
@@ -1957,6 +1965,17 @@ const ACT={
   /* recipes */
   'add-rec':()=>{if(need())recForm()},
   'edit-rec':el=>recForm(find(S.recipes,el.dataset.id)),
+  'rec-photos':async el=>{
+    const r=find(S.recipes,el.dataset.id);if(!r||!mine(r)||!S.assets)return;
+    const files=await pickFiles(true);if(!files.length)return;
+    el.disabled=true;el.textContent='Uploading 0 of '+files.length;
+    const ids=await uploadImgs(files,(d,n)=>{el.textContent='Uploading '+d+' of '+n});
+    if(!ids.length){el.disabled=false;el.textContent='Add photos';return}
+    const all=recPhotos(r).concat(ids);
+    S.openRec.add(r.id);
+    await guard(()=>S.db.doc('recipes/'+r.id).update({photos:all,photo:all[0],editedAt:Date.now()}),'Those photos did not save.');
+    toast(ids.length===1?'Photo added':ids.length+' photos added');
+  },
   'del-rec':el=>del('recipes/'+el.dataset.id,'Delete this recipe?'),
   'goto-rec':el=>{const d=document.getElementById('r-'+el.dataset.id);if(d){d.open=true;S.openRec.add(el.dataset.id);d.scrollIntoView({block:'start'})}},
   'exp-rec-html':async()=>{if(!S.recipes.length){toast('Add a recipe first.');return}toast('Building your book');saveFile('recipe-book.html',await recipeHTML())},
